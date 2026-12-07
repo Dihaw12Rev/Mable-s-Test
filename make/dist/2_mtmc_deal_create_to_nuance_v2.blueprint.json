@@ -16491,591 +16491,136 @@
                             }
                         },
                         {
-                            "id": 338,
+                            "id": 343,
                             "mapper": {
-                                "associations": [
+                                "input": [
                                     {
-                                        "toId": "{{14.id}}",
-                                        "associationTypeId": 214,
-                                        "associationCategory": "HUBSPOT_DEFINED"
+                                        "name": "body",
+                                        "value": "{{336.body}}"
+                                    },
+                                    {
+                                        "name": "timestamp",
+                                        "value": "{{336.timestamp}}"
+                                    },
+                                    {
+                                        "name": "fallback",
+                                        "value": ""
+                                    },
+                                    {
+                                        "name": "dealId",
+                                        "value": "{{14.id}}"
                                     }
                                 ],
-                                "hs_note_body": "{{336.body}}",
-                                "hs_timestamp": "{{336.timestamp}}",
-                                "parseCustomFields": true
+                                "language": "javascript",
+                                "inputFormat": "editor",
+                                "dependencies": [],
+                                "codeEditorJavascript": "// --- shared helpers (prepended to every code module by build.py) ---\nconst arr = v => Array.isArray(v) ? v : (v && Array.isArray(v.results) ? v.results : []);\nconst clean = v => (v === null || v === undefined) ? \"\" : String(v).trim();\nconst normEmail = v => clean(v).toLowerCase();\nfunction normDomain(v) {\n    let s = clean(v).toLowerCase();\n    if (!s) return \"\";\n    s = s.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, \"\").replace(/^www\\./, \"\");\n    return s.split(/[\\/?#:\\s]/)[0];\n}\nconst stripHtml = h => clean(h).replace(/<[^>]*>/g, \" \").replace(/&nbsp;/gi, \" \").replace(/&amp;/gi, \"&\").replace(/\\s+/g, \" \").trim();\nconst escHtml = s => clean(s).replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n// --- end helpers ---\n\n// Builds the body for POST /crm/v3/objects/notes (a copied note, linked to one deal).\n// Replaces Make's \"Create a note\" module, which saved every copy's Activity Date (hs_timestamp)\n// as midnight UTC: the time of day was dropped, so copies sorted before the deal's creation.\n// Inputs: body (note HTML), timestamp (source note's hs_timestamp), fallback (optional, e.g. the\n// source note's hs_createdate), dealId (deal in the destination portal).\nfunction iso(v) {\n    const s = clean(v);\n    if (!s) return \"\";\n    const d = /^\\d+$/.test(s) ? new Date(Number(s)) : new Date(s);\n    return isNaN(d.getTime()) ? \"\" : d.toISOString();\n}\nconst dealId = clean(input.dealId);\nif (!dealId) throw new Error(\"Missing dealId - cannot create the note.\");\nconst timestamp = iso(input.timestamp) || iso(input.fallback) || new Date().toISOString();\nconst body = (input.body === null || input.body === undefined) ? \"\" : String(input.body);\nreturn {\n    body: JSON.stringify({\n        properties: { hs_note_body: body, hs_timestamp: timestamp },\n        associations: [{ to: { id: dealId }, types: [{ associationCategory: \"HUBSPOT_DEFINED\", associationTypeId: 214 }] }]\n    }),\n    timestamp\n};\n"
                             },
-                            "module": "hubspotcrm:createANote",
-                            "version": 2,
+                            "module": "code:ExecuteCode",
+                            "version": 1,
                             "metadata": {
                                 "expect": [
                                     {
-                                        "name": "associations",
+                                        "name": "language",
+                                        "type": "select",
+                                        "label": "Language",
+                                        "required": true,
+                                        "validate": {
+                                            "enum": [
+                                                "javascript",
+                                                "python"
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "name": "input",
                                         "spec": {
                                             "name": "value",
                                             "spec": [
                                                 {
-                                                    "name": "associationCategory",
-                                                    "type": "select",
-                                                    "label": "Association Category",
-                                                    "options": [
-                                                        {
-                                                            "label": "Hubspot Defined",
-                                                            "value": "HUBSPOT_DEFINED"
-                                                        },
-                                                        {
-                                                            "label": "User Defined",
-                                                            "value": "USER_DEFINED"
-                                                        },
-                                                        {
-                                                            "label": "Integrator Defined",
-                                                            "value": "INTEGRATOR_DEFINED"
-                                                        }
-                                                    ],
-                                                    "required": true
+                                                    "name": "name",
+                                                    "type": "text",
+                                                    "label": "Name",
+                                                    "required": true,
+                                                    "validate": {
+                                                        "max": 32,
+                                                        "min": 1,
+                                                        "pattern": "^[a-zA-Z0-9_]{1,32}$"
+                                                    }
                                                 },
                                                 {
-                                                    "name": "associationTypeId",
-                                                    "type": "select",
-                                                    "label": "Association Type ID",
-                                                    "options": [
-                                                        {
-                                                            "label": "Note to contact",
-                                                            "value": 202,
-                                                            "nested": [
-                                                                {
-                                                                    "rpc": {
-                                                                        "url": "rpc://hubspotcrm/2/searchObjects?objectType=contacts",
-                                                                        "label": "ID Finder",
-                                                                        "parameters": [
-                                                                            {
-                                                                                "type": "html",
-                                                                                "label": "<div style='color: #205671; background: #E8F6FF; border-radius: 5px; padding: 12px 16px 12px 16px; font-size: 12px;'>If you don't see the result you're looking for, try more specific search criteria.</div>"
-                                                                            },
-                                                                            {
-                                                                                "name": "query",
-                                                                                "type": "text",
-                                                                                "label": "Content"
-                                                                            }
-                                                                        ]
-                                                                    },
-                                                                    "name": "toId",
-                                                                    "type": "uinteger",
-                                                                    "label": "To Object ID",
-                                                                    "required": true
-                                                                }
-                                                            ]
-                                                        },
-                                                        {
-                                                            "label": "Note to company",
-                                                            "value": 190,
-                                                            "nested": [
-                                                                {
-                                                                    "rpc": {
-                                                                        "url": "rpc://hubspotcrm/2/searchObjects?objectType=companies",
-                                                                        "label": "ID Finder",
-                                                                        "parameters": [
-                                                                            {
-                                                                                "type": "html",
-                                                                                "label": "<div style='color: #205671; background: #E8F6FF; border-radius: 5px; padding: 12px 16px 12px 16px; font-size: 12px;'>If you don't see the result you're looking for, try more specific search criteria.</div>"
-                                                                            },
-                                                                            {
-                                                                                "name": "query",
-                                                                                "type": "text",
-                                                                                "label": "Content"
-                                                                            }
-                                                                        ]
-                                                                    },
-                                                                    "name": "toId",
-                                                                    "type": "uinteger",
-                                                                    "label": "To Object ID",
-                                                                    "required": true
-                                                                }
-                                                            ]
-                                                        },
-                                                        {
-                                                            "label": "Note to deal",
-                                                            "value": 214,
-                                                            "nested": [
-                                                                {
-                                                                    "rpc": {
-                                                                        "url": "rpc://hubspotcrm/2/searchObjects?objectType=deals",
-                                                                        "label": "ID Finder",
-                                                                        "parameters": [
-                                                                            {
-                                                                                "type": "html",
-                                                                                "label": "<div style='color: #205671; background: #E8F6FF; border-radius: 5px; padding: 12px 16px 12px 16px; font-size: 12px;'>If you don't see the result you're looking for, try more specific search criteria.</div>"
-                                                                            },
-                                                                            {
-                                                                                "name": "query",
-                                                                                "type": "text",
-                                                                                "label": "Content"
-                                                                            }
-                                                                        ]
-                                                                    },
-                                                                    "name": "toId",
-                                                                    "type": "uinteger",
-                                                                    "label": "To Object ID",
-                                                                    "required": true
-                                                                }
-                                                            ]
-                                                        },
-                                                        {
-                                                            "label": "Note to ticket",
-                                                            "value": 228,
-                                                            "nested": [
-                                                                {
-                                                                    "rpc": {
-                                                                        "url": "rpc://hubspotcrm/2/searchObjects?objectType=tickets",
-                                                                        "label": "ID Finder",
-                                                                        "parameters": [
-                                                                            {
-                                                                                "type": "html",
-                                                                                "label": "<div style='color: #205671; background: #E8F6FF; border-radius: 5px; padding: 12px 16px 12px 16px; font-size: 12px;'>If you don't see the result you're looking for, try more specific search criteria.</div>"
-                                                                            },
-                                                                            {
-                                                                                "name": "query",
-                                                                                "type": "text",
-                                                                                "label": "Content"
-                                                                            }
-                                                                        ]
-                                                                    },
-                                                                    "name": "toId",
-                                                                    "type": "uinteger",
-                                                                    "label": "To Object ID",
-                                                                    "required": true
-                                                                }
-                                                            ]
-                                                        }
-                                                    ],
-                                                    "required": true
+                                                    "name": "value",
+                                                    "type": "any",
+                                                    "label": "Value"
                                                 }
                                             ],
                                             "type": "collection",
-                                            "label": "Types",
-                                            "required": true
+                                            "label": "Variable"
                                         },
                                         "type": "array",
-                                        "label": "Associations"
+                                        "label": "Input"
                                     },
                                     {
-                                        "name": "hubspot_owner_id",
+                                        "name": "dependencies",
+                                        "spec": {
+                                            "name": "value",
+                                            "type": "text",
+                                            "label": "Dependency",
+                                            "required": true,
+                                            "validate": {
+                                                "max": 214,
+                                                "min": 1,
+                                                "pattern": "^[A-Za-z0-9_@\\./<>=!~\\^+-]{1,214}$"
+                                            }
+                                        },
+                                        "type": "array",
+                                        "label": "Additional dependencies (Enterprise plans only)"
+                                    },
+                                    {
+                                        "name": "inputFormat",
                                         "type": "select",
-                                        "label": "Activity Assigned To"
+                                        "label": "Input format",
+                                        "required": true,
+                                        "validate": {
+                                            "enum": [
+                                                "editor",
+                                                "string"
+                                            ]
+                                        }
                                     },
                                     {
-                                        "name": "hs_timestamp",
-                                        "time": true,
-                                        "type": "date",
-                                        "label": "Activity Date"
-                                    },
-                                    {
-                                        "name": "hs_attachment_ids",
-                                        "type": "select",
-                                        "label": "Attached File IDs",
-                                        "multiple": true
-                                    },
-                                    {
-                                        "name": "hs_note_body",
-                                        "type": "text",
-                                        "label": "Note Body"
-                                    },
-                                    {
-                                        "mode": "edit",
-                                        "name": "hs_shared_team_ids",
-                                        "type": "select",
-                                        "label": "Shared Teams",
-                                        "multiple": true
-                                    },
-                                    {
-                                        "mode": "edit",
-                                        "name": "hs_shared_user_ids",
-                                        "type": "select",
-                                        "label": "Shared Users",
-                                        "multiple": true
-                                    },
-                                    {
-                                        "name": "parseCustomFields",
-                                        "type": "boolean",
-                                        "label": "Parse Custom Fields",
+                                        "name": "codeEditorJavascript",
+                                        "type": "editor",
+                                        "label": "Code",
                                         "required": true
                                     }
                                 ],
                                 "restore": {
                                     "expect": {
-                                        "associations": {
-                                            "mode": "chose",
+                                        "input": {
                                             "items": [
-                                                {
-                                                    "associationTypeId": {
-                                                        "mode": "chose",
-                                                        "label": "Note to deal"
-                                                    },
-                                                    "associationCategory": {
-                                                        "mode": "chose",
-                                                        "label": "Hubspot Defined"
-                                                    }
-                                                }
+                                                null,
+                                                null,
+                                                null,
+                                                null
                                             ]
                                         },
-                                        "hubspot_owner_id": {
+                                        "language": {
                                             "mode": "chose",
-                                            "label": "Empty"
+                                            "label": "JavaScript"
                                         },
-                                        "hs_attachment_ids": {
-                                            "mode": "chose"
-                                        },
-                                        "parseCustomFields": {
-                                            "mode": "chose"
-                                        },
-                                        "hs_shared_team_ids": {
-                                            "mode": "edit"
-                                        },
-                                        "hs_shared_user_ids": {
-                                            "mode": "edit"
-                                        }
-                                    },
-                                    "parameters": {
-                                        "__IMTCONN__": {
-                                            "data": {
-                                                "scoped": "true",
-                                                "connection": "hubspotcrm"
-                                            },
-                                            "label": "Nuance HubSpot (admin@revgravy.com)"
+                                        "inputFormat": {
+                                            "label": "Code editor"
                                         }
                                     }
                                 },
-                                "advanced": true,
                                 "designer": {
+                                    "name": "Build note (keeps exact time)",
                                     "x": 4800,
-                                    "y": 1500,
-                                    "name": "Nuance: create note"
-                                },
-                                "interface": [
-                                    {
-                                        "name": "id",
-                                        "type": "text",
-                                        "label": "Note ID"
-                                    },
-                                    {
-                                        "name": "properties",
-                                        "spec": [
-                                            {
-                                                "name": "hs_ai_detected_language",
-                                                "type": "text",
-                                                "label": "Detected Language"
-                                            },
-                                            {
-                                                "name": "hs_ai_detected_language_confidence",
-                                                "type": "number",
-                                                "label": "Language Detection Confidence"
-                                            },
-                                            {
-                                                "name": "hs_ai_is_noise",
-                                                "type": "text",
-                                                "label": "Content Quality"
-                                            },
-                                            {
-                                                "name": "hs_all_accessible_team_ids",
-                                                "type": "text",
-                                                "label": "All teams"
-                                            },
-                                            {
-                                                "name": "hs_all_assigned_business_unit_ids",
-                                                "type": "text",
-                                                "label": "Business units"
-                                            },
-                                            {
-                                                "name": "hs_all_owner_ids",
-                                                "type": "text",
-                                                "label": "All owner IDs"
-                                            },
-                                            {
-                                                "name": "hs_all_team_ids",
-                                                "type": "text",
-                                                "label": "All team IDs"
-                                            },
-                                            {
-                                                "name": "hs_at_mentioned_owner_ids",
-                                                "type": "text",
-                                                "label": "At-Mentioned Owner Ids"
-                                            },
-                                            {
-                                                "name": "hs_at_mentioned_team_ids",
-                                                "type": "text",
-                                                "label": "At-Mentioned Team Ids"
-                                            },
-                                            {
-                                                "name": "hs_attachment_from_form_submission",
-                                                "type": "text",
-                                                "label": "attachment_from_form_submission"
-                                            },
-                                            {
-                                                "name": "hs_attachment_ids",
-                                                "type": "text",
-                                                "label": "Attached file IDs"
-                                            },
-                                            {
-                                                "name": "hs_body_preview",
-                                                "type": "text",
-                                                "label": "Body preview"
-                                            },
-                                            {
-                                                "name": "hs_body_preview_html",
-                                                "type": "text",
-                                                "label": "HTML Body Preview"
-                                            },
-                                            {
-                                                "name": "hs_body_preview_is_truncated",
-                                                "type": "text",
-                                                "label": "Body Preview Truncated"
-                                            },
-                                            {
-                                                "name": "hs_created_by",
-                                                "type": "number",
-                                                "label": "Activity created by"
-                                            },
-                                            {
-                                                "name": "hs_created_by_user_id",
-                                                "type": "number",
-                                                "label": "Created by user ID"
-                                            },
-                                            {
-                                                "name": "hs_createdate",
-                                                "type": "date",
-                                                "label": "Create date"
-                                            },
-                                            {
-                                                "name": "hs_engagement_source",
-                                                "type": "text",
-                                                "label": "Engagement Source"
-                                            },
-                                            {
-                                                "name": "hs_engagement_source_id",
-                                                "type": "text",
-                                                "label": "Engagement Source ID"
-                                            },
-                                            {
-                                                "name": "hs_follow_up_action",
-                                                "type": "text",
-                                                "label": "Follow up action"
-                                            },
-                                            {
-                                                "name": "hs_gdpr_deleted",
-                                                "type": "text",
-                                                "label": "GDPR deleted"
-                                            },
-                                            {
-                                                "name": "hs_hd_ticket_ids",
-                                                "type": "number",
-                                                "label": "hd_ticket_ids"
-                                            },
-                                            {
-                                                "name": "hs_lastmodifieddate",
-                                                "type": "date",
-                                                "label": "Last modified date"
-                                            },
-                                            {
-                                                "name": "hs_merged_object_ids",
-                                                "type": "text",
-                                                "label": "Merged record IDs"
-                                            },
-                                            {
-                                                "name": "hs_modified_by",
-                                                "type": "number",
-                                                "label": "Updated by"
-                                            },
-                                            {
-                                                "name": "hs_note_body",
-                                                "type": "text",
-                                                "label": "Note body"
-                                            },
-                                            {
-                                                "name": "hs_note_ms_teams_payload",
-                                                "type": "text",
-                                                "label": "MsTeams payload"
-                                            },
-                                            {
-                                                "name": "hs_obj_coords",
-                                                "type": "text",
-                                                "label": "Object Coordinates"
-                                            },
-                                            {
-                                                "name": "hs_object_id",
-                                                "type": "number",
-                                                "label": "Record ID"
-                                            },
-                                            {
-                                                "name": "hs_object_source",
-                                                "type": "text",
-                                                "label": "Record creation source"
-                                            },
-                                            {
-                                                "name": "hs_object_source_detail_1",
-                                                "type": "text",
-                                                "label": "Record source detail 1"
-                                            },
-                                            {
-                                                "name": "hs_object_source_detail_2",
-                                                "type": "text",
-                                                "label": "Record source detail 2"
-                                            },
-                                            {
-                                                "name": "hs_object_source_detail_3",
-                                                "type": "text",
-                                                "label": "Record source detail 3"
-                                            },
-                                            {
-                                                "name": "hs_object_source_id",
-                                                "type": "text",
-                                                "label": "Record creation source ID"
-                                            },
-                                            {
-                                                "name": "hs_object_source_label",
-                                                "type": "text",
-                                                "label": "Record source"
-                                            },
-                                            {
-                                                "name": "hs_object_source_user_id",
-                                                "type": "number",
-                                                "label": "Record creation source user ID"
-                                            },
-                                            {
-                                                "name": "hs_origin_object_coordinates",
-                                                "type": "text",
-                                                "label": "Origin Object Coordinates"
-                                            },
-                                            {
-                                                "name": "hs_owning_teams",
-                                                "type": "text",
-                                                "label": "Owning Teams"
-                                            },
-                                            {
-                                                "name": "hs_pinned_engagement_id",
-                                                "type": "number",
-                                                "label": "Pinned engagement ID"
-                                            },
-                                            {
-                                                "name": "hs_product_name",
-                                                "type": "text",
-                                                "label": "Product name"
-                                            },
-                                            {
-                                                "name": "hs_queue_membership_ids",
-                                                "type": "text",
-                                                "label": "Queue Memberships"
-                                            },
-                                            {
-                                                "name": "hs_read_only",
-                                                "type": "text",
-                                                "label": "Read only object"
-                                            },
-                                            {
-                                                "name": "hs_shared_team_ids",
-                                                "type": "text",
-                                                "label": "Shared teams"
-                                            },
-                                            {
-                                                "name": "hs_shared_user_ids",
-                                                "type": "text",
-                                                "label": "Shared users"
-                                            },
-                                            {
-                                                "name": "hs_timestamp",
-                                                "type": "date",
-                                                "label": "Activity date"
-                                            },
-                                            {
-                                                "name": "hs_unique_creation_key",
-                                                "type": "text",
-                                                "label": "Unique creation key"
-                                            },
-                                            {
-                                                "name": "hs_unique_id",
-                                                "type": "text",
-                                                "label": "Unique ID"
-                                            },
-                                            {
-                                                "name": "hs_updated_by_user_id",
-                                                "type": "number",
-                                                "label": "Updated by user ID"
-                                            },
-                                            {
-                                                "name": "hs_user_ids_of_all_notification_followers",
-                                                "type": "text",
-                                                "label": "User IDs of all notification followers"
-                                            },
-                                            {
-                                                "name": "hs_user_ids_of_all_notification_unfollowers",
-                                                "type": "text",
-                                                "label": "User IDs of all notification unfollowers"
-                                            },
-                                            {
-                                                "name": "hs_user_ids_of_all_owners",
-                                                "type": "text",
-                                                "label": "User IDs of all owners"
-                                            },
-                                            {
-                                                "name": "hs_was_imported",
-                                                "type": "text",
-                                                "label": "Performed in an import"
-                                            },
-                                            {
-                                                "name": "hubspot_owner_assigneddate",
-                                                "type": "date",
-                                                "label": "Owner assigned date"
-                                            },
-                                            {
-                                                "name": "hubspot_owner_id",
-                                                "type": "text",
-                                                "label": "Activity assigned to"
-                                            },
-                                            {
-                                                "name": "hubspot_team_id",
-                                                "type": "text",
-                                                "label": "HubSpot Team"
-                                            },
-                                            {
-                                                "name": "hs_lastmodifieddate",
-                                                "type": "date",
-                                                "label": "HS Last Modified Date"
-                                            },
-                                            {
-                                                "name": "hs_object_id",
-                                                "type": "text",
-                                                "label": "HS Object ID"
-                                            }
-                                        ],
-                                        "type": "collection",
-                                        "label": "Properties"
-                                    },
-                                    {
-                                        "name": "createdAt",
-                                        "type": "date",
-                                        "label": "Created At"
-                                    },
-                                    {
-                                        "name": "updatedAt",
-                                        "type": "date",
-                                        "label": "Updated At"
-                                    },
-                                    {
-                                        "name": "archived",
-                                        "type": "boolean",
-                                        "label": "Archived"
-                                    }
-                                ],
-                                "parameters": [
-                                    {
-                                        "name": "__IMTCONN__",
-                                        "type": "account:hubspotcrm",
-                                        "label": "Connection",
-                                        "required": true
-                                    }
-                                ]
+                                    "y": 1500
+                                }
                             },
-                            "parameters": {
-                                "__IMTCONN__": 9735744
-                            },
+                            "parameters": {},
                             "filter": {
                                 "name": "Not synced yet",
                                 "conditions": [
@@ -17089,6 +16634,128 @@
                             }
                         },
                         {
+                            "id": 338,
+                            "mapper": {
+                                "url": "/crm/v3/objects/notes",
+                                "method": "POST",
+                                "headers": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": "{{343.result.body}}"
+                            },
+                            "module": "hubspotcrm:MakeAPICall",
+                            "version": 2,
+                            "metadata": {
+                                "expect": [
+                                    {
+                                        "name": "url",
+                                        "type": "text",
+                                        "label": "URL",
+                                        "required": true
+                                    },
+                                    {
+                                        "name": "method",
+                                        "type": "select",
+                                        "label": "Method",
+                                        "required": true,
+                                        "validate": {
+                                            "enum": [
+                                                "GET",
+                                                "POST",
+                                                "PUT",
+                                                "PATCH",
+                                                "DELETE"
+                                            ]
+                                        }
+                                    },
+                                    {
+                                        "name": "headers",
+                                        "spec": [
+                                            {
+                                                "name": "key",
+                                                "type": "text",
+                                                "label": "Key"
+                                            },
+                                            {
+                                                "name": "value",
+                                                "type": "text",
+                                                "label": "Value"
+                                            }
+                                        ],
+                                        "type": "array",
+                                        "label": "Headers"
+                                    },
+                                    {
+                                        "name": "qs",
+                                        "spec": [
+                                            {
+                                                "name": "key",
+                                                "type": "text",
+                                                "label": "Key"
+                                            },
+                                            {
+                                                "name": "value",
+                                                "type": "text",
+                                                "label": "Value"
+                                            }
+                                        ],
+                                        "type": "array",
+                                        "label": "Query String"
+                                    },
+                                    {
+                                        "name": "body",
+                                        "type": "any",
+                                        "label": "Body"
+                                    }
+                                ],
+                                "restore": {
+                                    "expect": {
+                                        "qs": {
+                                            "mode": "chose"
+                                        },
+                                        "method": {
+                                            "mode": "chose",
+                                            "label": "POST"
+                                        },
+                                        "headers": {
+                                            "mode": "chose",
+                                            "items": [
+                                                null
+                                            ]
+                                        }
+                                    },
+                                    "parameters": {
+                                        "__IMTCONN__": {
+                                            "data": {
+                                                "scoped": "true",
+                                                "connection": "hubspotcrm"
+                                            },
+                                            "label": "Nuance HubSpot (admin@revgravy.com)"
+                                        }
+                                    }
+                                },
+                                "designer": {
+                                    "name": "Nuance: create note",
+                                    "x": 5100,
+                                    "y": 1500
+                                },
+                                "parameters": [
+                                    {
+                                        "name": "__IMTCONN__",
+                                        "type": "account:hubspotcrm",
+                                        "label": "Connection",
+                                        "required": true
+                                    }
+                                ]
+                            },
+                            "parameters": {
+                                "__IMTCONN__": 9735744
+                            }
+                        },
+                        {
                             "id": 339,
                             "module": "datastore:AddRecord",
                             "version": 1,
@@ -17099,7 +16766,7 @@
                                 "key": "mtmc:{{336.id}}",
                                 "data": {
                                     "origin": "mtmc",
-                                    "nuance_note_id": "{{338.id}}",
+                                    "nuance_note_id": "{{338.body.id}}",
                                     "mtmc_note_id": "{{336.id}}",
                                     "source_modified_at": "{{336.modified}}",
                                     "last_synced_at": "{{now}}"
@@ -17109,7 +16776,7 @@
                             "metadata": {
                                 "designer": {
                                     "name": "Remember note (MTMC side)",
-                                    "x": 5100,
+                                    "x": 5400,
                                     "y": 1500
                                 },
                                 "restore": {
@@ -17187,10 +16854,10 @@
                                 "datastore": 138595
                             },
                             "mapper": {
-                                "key": "nuance:{{338.id}}",
+                                "key": "nuance:{{338.body.id}}",
                                 "data": {
                                     "origin": "mtmc",
-                                    "nuance_note_id": "{{338.id}}",
+                                    "nuance_note_id": "{{338.body.id}}",
                                     "mtmc_note_id": "{{336.id}}",
                                     "source_modified_at": "{{336.modified}}",
                                     "last_synced_at": "{{now}}"
@@ -17200,7 +16867,7 @@
                             "metadata": {
                                 "designer": {
                                     "name": "Remember note (Nuance side)",
-                                    "x": 5400,
+                                    "x": 5700,
                                     "y": 1500
                                 },
                                 "restore": {

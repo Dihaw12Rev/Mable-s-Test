@@ -211,13 +211,14 @@ def note_record(origin, nuance_id, mtmc_id, modified):
             "source_modified_at": modified, "last_synced_at": "{{now}}"}
 
 
-def create_note(mid, conn, body, timestamp, deal_id, name, filter=None):
-    m = reuse("notes_in", 6, mid, name, conn)
-    m["mapper"] = {"associations": [{"toId": deal_id, "associationTypeId": 214, "associationCategory": "HUBSPOT_DEFINED"}],
-                   "hs_note_body": body, "hs_timestamp": timestamp, "parseCustomFields": True}
-    if filter:
-        m["filter"] = filter
-    return m
+def create_note(mid, body_mid, conn, body, timestamp, deal_id, name, filter=None, fallback=""):
+    """Creates a copied note with a direct API call; returns [build body, create note].
+    Make's native "Create a note" module saved hs_timestamp as midnight UTC (time of day dropped),
+    so copies sorted before the deal's creation. The new note's ID is {{mid.body.id}}."""
+    build = code(body_mid, "note_create_body.js",
+                 [("body", body), ("timestamp", timestamp), ("fallback", fallback), ("dealId", deal_id)],
+                 "Build note (keeps exact time)", filter=filter)
+    return [build, api(mid, conn, "POST", "/crm/v3/objects/notes", name, body="{{%d.result.body}}" % body_mid)]
 
 
 def update_note(mid, conn, note_id, body, name, filter=None):
@@ -354,10 +355,10 @@ def build_deal_out():
              "Prepare notes for MTMC"),
         feeder(226, "{{225.result.notes}}", "Each note"),
         ds_get(227, DS_NOTE_MAP, "nuance:{{226.id}}", "Already synced?"),
-        create_note(228, MTMC, "{{226.body}}", "{{226.timestamp}}", "{{18.id}}", "MTMC: create note",
-                    filter=filt("Not synced yet", cond("{{227.origin}}", "notexist"))),
-        ds_add(229, DS_NOTE_MAP, "nuance:{{226.id}}", note_record("nuance", "{{226.id}}", "{{228.id}}", "{{226.modified}}"), "Remember note (Nuance side)"),
-        ds_add(230, DS_NOTE_MAP, "mtmc:{{228.id}}", note_record("nuance", "{{226.id}}", "{{228.id}}", "{{226.modified}}"), "Remember note (MTMC side)"),
+        *create_note(228, 237, MTMC, "{{226.body}}", "{{226.timestamp}}", "{{18.id}}", "MTMC: create note",
+                     filter=filt("Not synced yet", cond("{{227.origin}}", "notexist"))),
+        ds_add(229, DS_NOTE_MAP, "nuance:{{226.id}}", note_record("nuance", "{{226.id}}", "{{228.body.id}}", "{{226.modified}}"), "Remember note (Nuance side)"),
+        ds_add(230, DS_NOTE_MAP, "mtmc:{{228.body.id}}", note_record("nuance", "{{226.id}}", "{{228.body.id}}", "{{226.modified}}"), "Remember note (MTMC side)"),
     ]
 
     # The MTMC Sync copy gets the same contacts and companies as the original Cryodose deal.
@@ -504,10 +505,10 @@ def build_deal_in(phase1=False):
              "Prepare notes for Nuance"),
         feeder(336, "{{335.result.notes}}", "Each note"),
         ds_get(337, DS_NOTE_MAP, "mtmc:{{336.id}}", "Already synced?"),
-        create_note(338, NUANCE, "{{336.body}}", "{{336.timestamp}}", "{{14.id}}", "Nuance: create note",
-                    filter=filt("Not synced yet", cond("{{337.origin}}", "notexist"))),
-        ds_add(339, DS_NOTE_MAP, "mtmc:{{336.id}}", note_record("mtmc", "{{338.id}}", "{{336.id}}", "{{336.modified}}"), "Remember note (MTMC side)"),
-        ds_add(340, DS_NOTE_MAP, "nuance:{{338.id}}", note_record("mtmc", "{{338.id}}", "{{336.id}}", "{{336.modified}}"), "Remember note (Nuance side)"),
+        *create_note(338, 343, NUANCE, "{{336.body}}", "{{336.timestamp}}", "{{14.id}}", "Nuance: create note",
+                     filter=filt("Not synced yet", cond("{{337.origin}}", "notexist"))),
+        ds_add(339, DS_NOTE_MAP, "mtmc:{{336.id}}", note_record("mtmc", "{{338.body.id}}", "{{336.id}}", "{{336.modified}}"), "Remember note (MTMC side)"),
+        ds_add(340, DS_NOTE_MAP, "nuance:{{338.body.id}}", note_record("mtmc", "{{338.body.id}}", "{{336.id}}", "{{336.modified}}"), "Remember note (Nuance side)"),
     ]
 
     if phase1:
@@ -574,12 +575,13 @@ def build_notes(src_conn, dst_conn, src_label, other_label, link_prop, pipelines
 
     create_route = [
         rep_lookup(13),
-        create_note(6, dst_conn, body % (13, 13), "{{2.properties.hs_timestamp}}", "{{512.result.linkedDealId}}", f"{other_label}: create note"),
-        ds_add(14, DS_NOTE_MAP, f"{src_key}:{{{{2.id}}}}", rec("{{6.id}}"), f"Remember note ({src_label} side)"),
-        ds_add(15, DS_NOTE_MAP, f"{dst_key}:{{{{6.id}}}}", rec("{{6.id}}"), f"Remember note ({other_label} side)"),
+        *create_note(6, 19, dst_conn, body % (13, 13), "{{2.properties.hs_timestamp}}", "{{512.result.linkedDealId}}",
+                     f"{other_label}: create note", fallback="{{2.properties.hs_createdate}}"),
+        ds_add(14, DS_NOTE_MAP, f"{src_key}:{{{{2.id}}}}", rec("{{6.body.id}}"), f"Remember note ({src_label} side)"),
+        ds_add(15, DS_NOTE_MAP, f"{dst_key}:{{{{6.body.id}}}}", rec("{{6.body.id}}"), f"Remember note ({other_label} side)"),
     ]
     create_route[0]["filter"] = filt("New note", cond("{{3.origin}}", "notexist"))
-    retry(create_route[1])
+    retry(create_route[2])
 
     update_route = [
         rep_lookup(17),

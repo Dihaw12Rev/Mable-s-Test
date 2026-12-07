@@ -239,4 +239,17 @@ test("mtmc_update_body: a mapped date in lastActivityProperty is ignored, not se
     assert.strictEqual(props.dealname, "X");
 });
 
+test("note_create_body: keeps the exact time (copies were saved at midnight UTC)", () => {
+    let r = run("note_create_body.js", { body: '<p>Hi "there"</p>\n<b>x</b>', timestamp: "2026-12-01T22:05:20.095Z", dealId: 68941947155 });
+    const b = JSON.parse(r.body);
+    assert.strictEqual(b.properties.hs_timestamp, "2026-12-01T22:05:20.095Z");
+    assert.strictEqual(b.properties.hs_note_body, '<p>Hi "there"</p>\n<b>x</b>');   // quotes and newlines survive
+    assert.deepStrictEqual(b.associations, [{ to: { id: "68941947155" }, types: [{ associationCategory: "HUBSPOT_DEFINED", associationTypeId: 214 }] }]);
+    r = run("note_create_body.js", { body: "x", timestamp: "1796680000000", dealId: "1" });            // epoch ms
+    assert.strictEqual(r.timestamp, new Date(1796680000000).toISOString());
+    r = run("note_create_body.js", { body: "x", timestamp: "", fallback: "2026-11-05T21:06:36.984Z", dealId: "1" });
+    assert.strictEqual(r.timestamp, "2026-11-05T21:06:36.984Z");
+    assert.throws(() => run("note_create_body.js", { body: "x", timestamp: "2026-12-01T22:05:20Z", dealId: "" }));
+});
+
 console.log(`\n${passed} tests passed`);
