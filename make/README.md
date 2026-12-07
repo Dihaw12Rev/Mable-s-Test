@@ -162,6 +162,11 @@ The notes increase is the price of hourly notes with edits. Every 2 hours halves
 - **This fixes a live bug in "MTMC > Nuance – Notes Sync":** its edit step sends the MTMC note ID to Nuance's HubSpot and labels the note "Nuance Team".
 - Notes are picked up by **last-modified** time, so edits sync. The live versions only see notes created in the last 7 hours.
 - "Rep Name" is the note's author, falling back to the deal owner.
+- **Copied notes keep their exact time (LIVE 2026-12-07, ~18:48–18:52 UTC, in 6812969, 6812950 and 6813004).**
+  - **Problem:** Make's "Create a note" module saved every copy's Activity Date (`hs_timestamp`) as midnight UTC, even when it was given a full timestamp. A note added at 2:05 PM therefore sorted before the deal's own creation, so it looked missing from the timeline (Nuance ticket 52400852738, Family Foot & Ankle).
+  - **Fix:** a Code module (`code/note_create_body.js`) builds the request, and "Make an API call" sends `POST /crm/v3/objects/notes` with the source note's exact `hs_timestamp` and the deal association (type 214). The new note's ID is `{{N.body.id}}`.
+  - **Repair:** a one-time scenario reset the date on copies made before the fix. It read the source and copy of every pair in the note map (138595) and patched only the copies whose date differed. Of 78 copies, 62 were at midnight and are now fixed, each confirmed to equal its source to the millisecond; 16 already matched (made before Oct 28). One more pair could not be read (one of its notes no longer exists) and was skipped. The scenario and its log store were then deleted.
+  - Phase 1 Create Deals (6811855) copies no notes, so it is unaffected. `dist/2` (the full v2 version, not deployed) got the same fix.
 
 ### 6. Backfill companies and contacts (safety net)
 - The same company and contact rules as above: domain first, never overwrite, fill blanks only.
